@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monochrome World</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Crimson Text', serif;
+    overflow: hidden;
+  }
+
+  #ui-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  #hud {
+    position: fixed;
+    top: 16px; left: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  #health-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #health-label {
+    color: #ccc;
+    font-family: 'Cinzel', serif;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    width: 50px;
+  }
+
+  #health-bar-bg {
+    width: 160px;
+    height: 8px;
+    background: #222;
+    border: 1px solid #444;
+    position: relative;
+  }
+
+  #health-bar {
+    height: 100%;
+    background: #ccc;
+    transition: width 0.3s, background 0.5s;
+    width: 100%;
+  }
+
+  #paint-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #paint-label {
+    color: #ccc;
+    font-family: 'Cinzel', serif;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    width: 50px;
+  }
+
+  #paint-bar-bg {
+    width: 160px;
+    height: 8px;
+    background: #222;
+    border: 1px solid #444;
+  }
+
+  #paint-bar {
+    height: 100%;
+    background: #aaa;
+    transition: width 0.2s;
+    width: 100%;
+  }
+
+  #color-palette {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    pointer-events: all;
+  }
+
+  .color-swatch {
+    width: 40px;
+    height: 40px;
+    border: 2px solid #333;
+    cursor: pointer;
+    font-family: 'Cinzel', serif;
+    font-size: 9px;
+    color: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: transform 0.15s, border-color 0.15s;
+    position: relative;
+    filter: grayscale(100%);
+  }
+
+  .color-swatch.unlocked {
+    filter: grayscale(0%);
+    border-color: #666;
+  }
+
+  .color-swatch.active {
+    transform: translateY(-6px) scale(1.1);
+    border-color: #fff !important;
+  }
+
+  .color-swatch[data-color="red"]    { background: #e03030; }
+  .color-swatch[data-color="blue"]   { background: #3070e0; }
+  .color-swatch[data-color="green"]  { background: #30a040; }
+  .color-swatch[data-color="yellow"] { background: #e0c030; }
+  .color-swatch[data-color="purple"] { background: #8030d0; }
+
+  #score-display {
+    position: fixed;
+    top: 16px; right: 16px;
+    text-align: right;
+    pointer-events: none;
+  }
+
+  #score-label {
+    font-family: 'Cinzel', serif;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: #555;
+    text-transform: uppercase;
+  }
+
+  #score-num {
+    font-family: 'Cinzel', serif;
+    font-size: 28px;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  #color-name {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Cinzel', serif;
+    font-size: 13px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: #aaa;
+    opacity: 0;
+    transition: opacity 0.5s;
+    pointer-events: none;
+  }
+
+  #message-box {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.85);
+    border: 1px solid #333;
+    padding: 10px 24px;
+    font-family: 'Crimson Text', serif;
+    font-size: 16px;
+    color: #ddd;
+    font-style: italic;
+    max-width: 500px;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none;
+  }
+
+  #canvas-wrap {
+    position: relative;
+  }
+
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  #screen-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    z-index: 100;
+    transition: opacity 0.8s;
+  }
+
+  #screen-overlay h1 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(36px, 6vw, 72px);
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: 8px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  #screen-overlay .sub {
+    font-family: 'Crimson Text', serif;
+    font-style: italic;
+    font-size: 18px;
+    color: #555;
+    letter-spacing: 3px;
+    margin-bottom: 48px;
+  }
+
+  #start-btn {
+    font-family: 'Cinzel', serif;
+    font-size: 14px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: #000;
+    background: #fff;
+    border: none;
+    padding: 14px 40px;
+    cursor: pointer;
+    transition: background 0.3s, color 0.3s, transform 0.2s;
+  }
+
+  #start-btn:hover {
+    background: #ccc;
+    transform: scale(1.04);
+  }
+
+  .instructions {
+    position: fixed;
+    bottom: 130px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 24px;
+    pointer-events: none;
+  }
+
+  .key-hint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Cinzel', serif;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: #444;
+    text-transform: uppercase;
+  }
+
+  .key {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    padding: 2px 8px;
+    font-size: 11px;
+    color: #777;
+  }
+
+  #game-over-screen {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.92);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s;
+  }
+
+  #game-over-screen.visible {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  #game-over-screen h2 {
+    font-family: 'Cinzel', serif;
+    font-size: 48px;
+    color: #fff;
+    letter-spacing: 6px;
+    margin-bottom: 12px;
+  }
+
+  #game-over-screen p {
+    font-family: 'Crimson Text', serif;
+    font-style: italic;
+    color: #666;
+    font-size: 18px;
+    margin-bottom: 40px;
+  }
+
+  #restart-btn {
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: #000;
+    background: #fff;
+    border: none;
+    padding: 12px 32px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  #restart-btn:hover { background: #ccc; }
+</style>
+</head>
+<body>
+
+<div id="screen-overlay">
+  <h1>Monochrome World</h1>
+  <div class="sub">restore color. restore life.</div>
+  <button id="start-btn">Begin the Journey</button>
+</div>
+
+<div id="game-over-screen">
+  <h2>The Void Wins</h2>
+  <p>The world fades back to silence...</p>
+  <button id="restart-btn">Try Again</button>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="gameCanvas"></canvas>
+</div>
+
+<div id="hud">
+  <div id="health-bar-wrap">
+    <div id="health-label">Life</div>
+    <div id="health-bar-bg"><div id="health-bar"></div></div>
+  </div>
+  <div id="paint-bar-wrap">
+    <div id="paint-label">Paint</div>
+    <div id="paint-bar-bg"><div id="paint-bar"></div></div>
+  </div>
+</div>
+
+<div id="score-display">
+  <div id="score-label">Score</div>
+  <div id="score-num">0</div>
+</div>
+
+<div id="color-name"></div>
+<div id="message-box"></div>
+
+<div id="color-palette">
+  <div class="color-swatch" data-color="red" data-key="1" title="1 - Red (Aggression)">R</div>
+  <div class="color-swatch" data-color="blue" data-key="2" title="2 - Blue (Memory)">B</div>
+  <div class="color-swatch" data-color="green" data-key="3" title="3 - Green (Growth)">G</div>
+  <div class="color-swatch" data-color="yellow" data-key="4" title="4 - Yellow (Light)">Y</div>
+  <div class="color-swatch" data-color="purple" data-key="5" title="5 - Purple (Magic)">P</div>
+</div>
+
+<div class="instructions">
+  <div class="key-hint"><span class="key">A D</span> Move</div>
+  <div class="key-hint"><span class="key">W / Space</span> Jump</div>
+  <div class="key-hint"><span class="key">F</span> Paint</div>
+  <div class="key-hint"><span class="key">1–5</span> Color</div>
+  <div class="key-hint"><span class="key">X</span> Attack</div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// ---- Sizing ----
+function resize() {
+  const maxW = Math.min(window.innerWidth, 900);
+  const maxH = Math.min(window.innerHeight - 80, 540);
+  canvas.width = maxW;
+  canvas.height = maxH;
+}
+resize();
+window.addEventListener('resize', () => { resize(); buildLevel(); });
+
+// ---- Game State ----
+const GRAVITY = 0.55;
+const TILE = 32;
+
+let gameRunning = false;
+let score = 0;
+let frameCount = 0;
+let worldColorLevel = 0; // 0-6, how many colors restored
+let paintedTiles = new Set(); // tiles painted with color
+
+// Colors
+const COLORS = {
+  red:    { hex: '#e03030', light: '#ff6060', dark: '#801010', name: 'Red — Aggression', message: 'Enemies grow fierce. Your rage becomes power.' },
+  blue:   { hex: '#3070e0', light: '#60a0ff', dark: '#103080', name: 'Blue — Memory', message: 'Water breathes again. Echoes of the past emerge.' },
+  green:  { hex: '#30a040', light: '#60d070', dark: '#106020', name: 'Green — Growth', message: 'Life erupts. The forest remembers itself.' },
+  yellow: { hex: '#d0b020', light: '#ffe060', dark: '#806010', name: 'Yellow — Light', message: 'Shadows flee. Truth illuminates every corner.' },
+  purple: { hex: '#8030d0', light: '#c060ff', dark: '#401060', name: 'Purple — Magic', message: 'Reality bends. The impossible becomes doorways.' },
+};
+
+let activeColor = null;
+let unlockedColors = new Set();
+let paintAmount = 100;
+let maxPaint = 100;
+
+// Player
+let player = {};
+function resetPlayer() {
+  player = {
+    x: 80, y: 100,
+    vx: 0, vy: 0,
+    w: 20, h: 30,
+    hp: 100, maxHp: 100,
+    onGround: false,
+    facingRight: true,
+    attacking: false,
+    attackTimer: 0,
+    invincible: 0,
+    painting: false,
+    paintTimer: 0,
+    jumps: 2,
+    trail: [],
+  };
+}
+resetPlayer();
+
+// Level tiles: 0=air, 1=solid, 2=platform, 3=spike, 4=paint-pickup, 5=color-orb
+let tiles = [];
+let levelW = 0, levelH = 0;
+let cameraX = 0;
+
+// Enemies
+let enemies = [];
+// Particles
+let particles = [];
+// Paint splats
+let paintSplats = [];
+// Color orbs on map
+let colorOrbs = [];
+
+// Keys
+const keys = {};
+let justPressed = {};
+
+// ---- Level Builder ----
+function buildLevel() {
+  levelW = Math.floor(canvas.width / TILE) + 20; // wide scrollable level
+  levelH = Math.floor(canvas.height / TILE);
+  tiles = [];
+  colorOrbs = [];
+  enemies = [];
+  paintedTiles = new Set();
+  paintSplats = [];
+
+  for (let y = 0; y < levelH; y++) {
+    tiles[y] = [];
+    for (let x = 0; x < levelW + 20; x++) {
+      tiles[y][x] = 0;
+    }
+  }
+
+  // Ground
+  for (let x = 0; x < levelW + 20; x++) {
+    tiles[levelH-1][x] = 1;
+    tiles[levelH-2][x] = (x % 7 === 0) ? 0 : 1; // some gaps
+  }
+
+  // Platforms
+  const platDefs = [
+    [3,10,5], [8,8,4], [13,7,3], [18,10,5], [23,8,4],
+    [28,6,3], [33,9,5], [38,7,4], [43,11,4], [48,6,5],
+    [53,8,3], [58,10,4], [63,7,5], [68,9,3], [73,8,4],
+    [4,5,3], [14,4,3], [24,5,3], [34,4,3], [44,5,3],
+    [54,4,3], [64,5,3],
+  ];
+  for (const [x, y, len] of platDefs) {
+    if (y < levelH - 2) {
+      for (let i = 0; i < len; i++) {
+        tiles[y][x+i] = 2;
+      }
+    }
+  }
+
+  // Walls / structures
+  for (let y = levelH-5; y < levelH-1; y++) {
+    tiles[y][10] = 1;
+    tiles[y][20] = 1;
+    tiles[y][35] = 1;
+    tiles[y][50] = 1;
+    tiles[y][65] = 1;
+  }
+
+  // Spikes
+  const spikeSpots = [6, 16, 26, 42, 60, 72];
+  for (const sx of spikeSpots) {
+    tiles[levelH-2][sx] = 3;
+  }
+
+  // Paint pickups
+  for (let i = 0; i < 12; i++) {
+    const px = 5 + i * 7;
+    const py = levelH - 3;
+    if (tiles[py][px] === 0) tiles[py][px] = 4;
+  }
+
+  // Color orbs (one per color)
+  const orbPositions = [
+    { cx: 12, cy: levelH-4, color: 'red' },
+    { cx: 22, cy: levelH-4, color: 'blue' },
+    { cx: 38, cy: 6, color: 'green' },
+    { cx: 55, cy: 3, color: 'yellow' },
+    { cx: 70, cy: 5, color: 'purple' },
+  ];
+  for (const op of orbPositions) {
+    if (op.cx < levelW + 20) {
+      colorOrbs.push({ ...op, collected: false, pulse: Math.random() * Math.PI * 2 });
+    }
+  }
+
+  // Spawn enemies
+  const enemySpots = [15, 25, 32, 45, 58, 67, 78, 85];
+  for (const ex of enemySpots) {
+    enemies.push(spawnEnemy(ex * TILE, (levelH - 3) * TILE));
+  }
+}
+
+function spawnEnemy(x, y) {
+  return {
+    x, y,
+    vx: 0.8 * (Math.random() > 0.5 ? 1 : -1),
+    vy: 0,
+    w: 22, h: 26,
+    hp: 3, maxHp: 3,
+    onGround: false,
+    facingRight: true,
+    type: 'basic',
+    color: null,
+    aggroTimer: 0,
+    deathTimer: 0,
+    dead: false,
+    paintColor: null,
+    pulse: 0,
+  };
+}
+
+// ---- Input ----
+document.addEventListener('keydown', e => {
+  if (!keys[e.code]) justPressed[e.code] = true;
+  keys[e.code] = true;
+
+  if (gameRunning) {
+    // Color selection
+    const colorKeys = { Digit1: 'red', Digit2: 'blue', Digit3: 'green', Digit4: 'yellow', Digit5: 'purple' };
+    if (colorKeys[e.code]) {
+      const c = colorKeys[e.code];
+      if (unlockedColors.has(c)) {
+        activeColor = c;
+        updatePaletteUI();
+        showColorName(COLORS[c].name);
+      }
+    }
+    e.preventDefault();
+  }
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// Palette click
+document.querySelectorAll('.color-swatch').forEach(sw => {
+  sw.addEventListener('click', () => {
+    if (!gameRunning) return;
+    const c = sw.dataset.color;
+    if (unlockedColors.has(c)) {
+      activeColor = c;
+      updatePaletteUI();
+      showColorName(COLORS[c].name);
+    }
+  });
+});
+
+function updatePaletteUI() {
+  document.querySelectorAll('.color-swatch').forEach(sw => {
+    const c = sw.dataset.color;
+    sw.classList.toggle('unlocked', unlockedColors.has(c));
+    sw.classList.toggle('active', c === activeColor);
+  });
+}
+
+// ---- Helpers ----
+function tileAt(tx, ty) {
+  if (ty < 0 || ty >= levelH || tx < 0 || tx >= levelW + 20) return 1;
+  return tiles[ty] ? (tiles[ty][tx] || 0) : 1;
+}
+
+function isSolid(t) { return t === 1; }
+function isPlatform(t) { return t === 2; }
+function isSpike(t) { return t === 3; }
+
+function rectCollide(ax, ay, aw, ah, bx, by, bw, bh) {
+  return ax < bx+bw && ax+aw > bx && ay < by+bh && ay+ah > by;
+}
+
+function worldToTile(wx, wy) {
+  return { tx: Math.floor(wx / TILE), ty: Math.floor(wy / TILE) };
+}
+
+// ---- Physics ----
+function applyPhysics(ent, dt) {
+  ent.vy += GRAVITY;
+  ent.x += ent.vx;
+  ent.y += ent.vy;
+
+  ent.onGround = false;
+
+  // Horizontal collision
+  const left = Math.floor(ent.x / TILE);
+  const right = Math.floor((ent.x + ent.w - 1) / TILE);
+  const topTile = Math.floor(ent.y / TILE);
+  const botTile = Math.floor((ent.y + ent.h - 1) / TILE);
+
+  for (let ty = topTile; ty <= botTile; ty++) {
+    if (isSolid(tileAt(left, ty))) {
+      ent.x = (left + 1) * TILE;
+      ent.vx = Math.abs(ent.vx);
+    }
+    if (isSolid(tileAt(right, ty))) {
+      ent.x = right * TILE - ent.w;
+      ent.vx = -Math.abs(ent.vx);
+    }
+  }
+
+  // Vertical collision
+  const leftT = Math.floor(ent.x / TILE);
+  const rightT = Math.floor((ent.x + ent.w - 1) / TILE);
+  const topT = Math.floor(ent.y / TILE);
+  const botT = Math.floor((ent.y + ent.h - 1) / TILE);
+
+  for (let tx = leftT; tx <= rightT; tx++) {
+    if (isSolid(tileAt(tx, topT))) {
+      ent.y = (topT + 1) * TILE;
+      ent.vy = Math.max(0, ent.vy);
+    }
+    const bt = tileAt(tx, botT);
+    if (isSolid(bt) || (isPlatform(bt) && ent.vy > 0 && (ent.y + ent.h - 1) % TILE < ent.vy + 4)) {
+      ent.y = botT * TILE - ent.h;
+      ent.vy = 0;
+      ent.onGround = true;
+      ent.jumps = 2;
+    }
+    if (isSpike(bt) && ent === player) {
+      takeDamage(20);
+    }
+  }
+
+  // Clamp to level
+  if (ent.x < 0) ent.x = 0;
+  if (ent.y > levelH * TILE + 100) {
+    if (ent === player) { takeDamage(30); player.y = 50; player.vy = 0; }
+    else { ent.dead = true; }
+  }
+}
+
+// ---- Player Update ----
+function updatePlayer() {
+  const speed = 3.5 + (unlockedColors.has('red') ? 0.8 : 0);
+  
+  if (keys['KeyA'] || keys['ArrowLeft']) {
+    player.vx = -speed;
+    player.facingRight = false;
+  } else if (keys['KeyD'] || keys['ArrowRight']) {
+    player.vx = speed;
+    player.facingRight = true;
+  } else {
+    player.vx *= 0.8;
+  }
+
+  if ((justPressed['Space'] || justPressed['KeyW'] || justPressed['ArrowUp']) && player.jumps > 0) {
+    player.vy = -11;
+    player.jumps--;
+    spawnParticles(player.x + player.w/2, player.y + player.h, '#aaa', 6, 1.5);
+  }
+
+  // Attack
+  if (justPressed['KeyX'] && !player.attacking) {
+    player.attacking = true;
+    player.attackTimer = 20;
+    attackEnemies();
+  }
+  if (player.attackTimer > 0) player.attackTimer--;
+  else player.attacking = false;
+
+  // Paint
+  if (keys['KeyF'] && activeColor && paintAmount > 0) {
+    player.painting = true;
+    doPaint();
+  } else {
+    player.painting = false;
+  }
+
+  // Regen paint slowly
+  paintAmount = Math.min(maxPaint, paintAmount + 0.1);
+
+  if (player.invincible > 0) player.invincible--;
+
+  // Trail
+  player.trail.push({ x: player.x + player.w/2, y: player.y + player.h/2, t: 8 });
+  if (player.trail.length > 12) player.trail.shift();
+  player.trail.forEach(t => t.t--);
+  player.trail = player.trail.filter(t => t.t > 0);
+
+  applyPhysics(player);
+
+  // Camera
+  const targetCam = player.x - canvas.width / 2 + player.w / 2;
+  cameraX += (targetCam - cameraX) * 0.1;
+  cameraX = Math.max(0, Math.min(cameraX, (levelW + 20) * TILE - canvas.width));
+
+  // Pickups
+  const ptx = Math.floor((player.x + player.w/2) / TILE);
+  const pty = Math.floor((player.y + player.h/2) / TILE);
+  if (tileAt(ptx, pty) === 4) {
+    tiles[pty][ptx] = 0;
+    paintAmount = Math.min(maxPaint, paintAmount + 30);
+    spawnParticles(player.x + player.w/2, player.y, '#fff', 10, 2);
+    score += 50;
+  }
+
+  // Color orbs
+  for (const orb of colorOrbs) {
+    if (orb.collected) continue;
+    const ox = orb.cx * TILE + TILE/2;
+    const oy = orb.cy * TILE + TILE/2;
+    if (rectCollide(player.x, player.y, player.w, player.h, ox - 12, oy - 12, 24, 24)) {
+      orb.collected = true;
+      unlockColor(orb.color);
+    }
+  }
+
+  justPressed = {};
+}
+
+function attackEnemies() {
+  const reach = player.facingRight ? player.x + player.w + 30 : player.x - 30;
+  const ay = player.y;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (Math.abs(e.y - ay) < 40 && Math.abs(e.x + e.w/2 - (player.x + player.w/2)) < 45) {
+      e.hp -= (unlockedColors.has('red') ? 2 : 1);
+      spawnParticles(e.x + e.w/2, e.y + e.h/2, unlockedColors.has('red') ? '#e03030' : '#aaa', 8, 2);
+      if (e.hp <= 0) {
+        e.dead = true;
+        score += 100;
+        e.deathTimer = 20;
+      }
+    }
+  }
+}
+
+function doPaint() {
+  if (paintAmount < 1) return;
+  paintAmount -= 1.5;
+
+  const dir = player.facingRight ? 1 : -1;
+  const px = player.x + (player.facingRight ? player.w + 4 : -8);
+  const py = player.y + player.h * 0.3;
+  const col = COLORS[activeColor].hex;
+
+  // Paint tile
+  const tx = Math.floor((px + dir * 8) / TILE);
+  const ty = Math.floor(py / TILE);
+  const key = `${tx},${ty}`;
+  if (!paintedTiles.has(key)) {
+    paintedTiles.add(key);
+    score += 5;
+  }
+
+  // Paint splat
+  paintSplats.push({
+    x: px + (Math.random()-0.5)*20,
+    y: py + (Math.random()-0.5)*20,
+    r: 6 + Math.random()*10,
+    color: col,
+    alpha: 0.7 + Math.random()*0.3,
+    life: 300 + Math.random()*200,
+  });
+
+  // Paint on enemy
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (rectCollide(px - 15, py - 15, 30, 30, e.x, e.y, e.w, e.h)) {
+      e.paintColor = activeColor;
+      if (activeColor === 'red') { e.vx *= 1.5; }
+      if (activeColor === 'blue') { e.vx = 0; }
+      if (activeColor === 'green') { e.hp = Math.min(e.maxHp, e.hp + 1); }
+    }
+  }
+
+  spawnParticles(px, py, col, 3, 1.5);
+}
+
+function unlockColor(c) {
+  if (unlockedColors.has(c)) return;
+  unlockedColors.add(c);
+  activeColor = c;
+  updatePaletteUI();
+  worldColorLevel++;
+  score += 500;
+  showColorName(COLORS[c].name);
+  showMessage(COLORS[c].message);
+  spawnParticles(player.x + player.w/2, player.y, COLORS[c].hex, 30, 3);
+
+  // Update health bar color
+  document.getElementById('health-bar').style.background = COLORS[c].hex;
+  document.getElementById('paint-bar').style.background = COLORS[c].hex;
+}
+
+// ---- Enemy Update ----
+function updateEnemies() {
+  for (const e of enemies) {
+    if (e.dead) {
+      e.deathTimer--;
+      continue;
+    }
+
+    e.pulse += 0.08;
+
+    // Aggro behavior if red unlocked
+    const isAggressive = unlockedColors.has('red') || e.paintColor === 'red';
+    const dx = player.x - e.x;
+    const dy = player.y - e.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+
+    if (isAggressive && dist < 180) {
+      e.vx += (dx > 0 ? 1 : -1) * 0.12;
+      e.vx = Math.max(-3, Math.min(3, e.vx));
+    } else {
+      // Patrol
+      e.vx *= 0.99;
+      if (Math.abs(e.vx) < 0.5) e.vx = (Math.random() > 0.5 ? 1 : -1) * 0.8;
+    }
+
+    e.facingRight = e.vx > 0;
+    applyPhysics(e);
+
+    // Damage player on contact
+    if (player.invincible === 0 && rectCollide(player.x, player.y, player.w, player.h, e.x, e.y, e.w, e.h)) {
+      takeDamage(isAggressive ? 15 : 8);
+    }
+  }
+  enemies = enemies.filter(e => !e.dead || e.deathTimer > 0);
+}
+
+function takeDamage(amt) {
+  if (player.invincible > 0) return;
+  player.hp = Math.max(0, player.hp - amt);
+  player.invincible = 60;
+  spawnParticles(player.x + player.w/2, player.y + player.h/2, '#fff', 8, 2);
+  if (player.hp <= 0) gameOver();
+}
+
+// ---- Particles ----
+function spawnParticles(x, y, color, count, speed) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const s = (0.5 + Math.random()) * speed;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * s,
+      vy: Math.sin(angle) * s - 1,
+      r: 2 + Math.random() * 3,
+      color,
+      life: 20 + Math.random() * 20,
+      maxLife: 40,
+    });
+  }
+}
+
+function updateParticles() {
+  for (const p of particles) {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.15;
+    p.life--;
+  }
+  particles = particles.filter(p => p.life > 0);
+}
+
+// ---- Draw ----
+function drawWorld() {
+  // Background gradient based on colors unlocked
+  let bgColor = '#0d0d0d';
+  let bgColor2 = '#1a1a1a';
+  if (worldColorLevel >= 1) {
+    const last = [...unlockedColors][unlockedColors.size - 1];
+    const col = COLORS[last];
+    bgColor = col.dark + '30';
+    bgColor2 = '#111';
+  }
+
+  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  grad.addColorStop(0, bgColor);
+  grad.addColorStop(1, bgColor2);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Stars / grain
+  if (worldColorLevel < 3) {
+    ctx.fillStyle = '#ffffff08';
+    for (let i = 0; i < 60; i++) {
+      const sx = ((i * 137.5 + frameCount * 0.05) % (canvas.width + cameraX * 0.3)) - cameraX * 0.3;
+      const sy = ((i * 79.3) % canvas.height);
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+  }
+}
+
+function drawTiles() {
+  const startX = Math.floor(cameraX / TILE);
+  const endX = startX + Math.ceil(canvas.width / TILE) + 2;
+
+  for (let y = 0; y < levelH; y++) {
+    for (let x = startX; x < endX; x++) {
+      const t = tileAt(x, y);
+      if (t === 0) continue;
+      const sx = x * TILE - cameraX;
+      const sy = y * TILE;
+      const key = `${x},${y}`;
+      const isPainted = paintedTiles.has(key);
+
+      if (t === 1) {
+        // Solid block
+        const baseColor = isPainted && activeColor ? COLORS[activeColor].dark : '#2a2a2a';
+        const topColor = isPainted && activeColor ? COLORS[activeColor].hex + '88' : '#3a3a3a';
+        ctx.fillStyle = baseColor;
+        ctx.fillRect(sx, sy, TILE, TILE);
+        ctx.fillStyle = topColor;
+        ctx.fillRect(sx, sy, TILE, 4);
+        ctx.strokeStyle = '#111';
+        ctx.lineWidth = 0.5;
+        ctx.strokeRect(sx, sy, TILE, TILE);
+      } else if (t === 2) {
+        // Platform
+        const col = isPainted && activeColor ? COLORS[activeColor].hex : '#444';
+        ctx.fillStyle = col;
+        ctx.fillRect(sx, sy, TILE, 6);
+        ctx.fillStyle = isPainted && activeColor ? COLORS[activeColor].light : '#666';
+        ctx.fillRect(sx, sy, TILE, 2);
+      } else if (t === 3) {
+        // Spike
+        ctx.fillStyle = '#777';
+        ctx.beginPath();
+        ctx.moveTo(sx + TILE/2, sy + 2);
+        ctx.lineTo(sx + TILE - 4, sy + TILE - 2);
+        ctx.lineTo(sx + 4, sy + TILE - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#999';
+        ctx.beginPath();
+        ctx.moveTo(sx + TILE/2, sy + 4);
+        ctx.lineTo(sx + TILE - 8, sy + TILE - 4);
+        ctx.lineTo(sx + 8, sy + TILE - 4);
+        ctx.closePath();
+        ctx.fill();
+      } else if (t === 4) {
+        // Paint pickup
+        const glow = Math.sin(frameCount * 0.1) * 0.3 + 0.7;
+        ctx.save();
+        ctx.globalAlpha = glow;
+        ctx.fillStyle = activeColor ? COLORS[activeColor]?.hex : '#fff';
+        ctx.beginPath();
+        ctx.arc(sx + TILE/2, sy + TILE/2, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.3 * glow;
+        ctx.beginPath();
+        ctx.arc(sx + TILE/2, sy + TILE/2, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+}
+
+function drawPaintSplats() {
+  for (const s of paintSplats) {
+    const wx = s.x - cameraX;
+    ctx.save();
+    ctx.globalAlpha = s.alpha * (s.life / 500);
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.ellipse(wx, s.y, s.r, s.r * 0.7, Math.random() * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  paintSplats = paintSplats.filter(s => s.life-- > 0);
+}
+
+function drawColorOrbs() {
+  for (const orb of colorOrbs) {
+    if (orb.collected) continue;
+    orb.pulse += 0.05;
+    const col = COLORS[orb.color];
+    const ox = orb.cx * TILE + TILE/2 - cameraX;
+    const oy = orb.cy * TILE + TILE/2 + Math.sin(orb.pulse) * 4;
+    const r = 12 + Math.sin(orb.pulse * 2) * 2;
+
+    ctx.save();
+    // Outer glow
+    const grd = ctx.createRadialGradient(ox, oy, 0, ox, oy, r * 2.5);
+    grd.addColorStop(0, col.hex + 'cc');
+    grd.addColorStop(0.5, col.hex + '44');
+    grd.addColorStop(1, col.hex + '00');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(ox, oy, r * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner orb
+    ctx.fillStyle = col.hex;
+    ctx.beginPath();
+    ctx.arc(ox, oy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = col.light;
+    ctx.beginPath();
+    ctx.arc(ox - r*0.3, oy - r*0.3, r * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 9px Cinzel, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(orb.color.toUpperCase(), ox, oy + r + 14);
+    ctx.restore();
+  }
+}
+
+function drawEnemies() {
+  for (const e of enemies) {
+    const ex = e.x - cameraX;
+    if (ex < -60 || ex > canvas.width + 60) continue;
+
+    const alpha = e.dead ? Math.max(0, e.deathTimer / 20) : (e.dead ? 0 : 1);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    const mainColor = e.paintColor ? COLORS[e.paintColor].hex : '#555';
+    const bodyColor = e.paintColor ? COLORS[e.paintColor].dark : '#333';
+
+    // Body
+    ctx.fillStyle = bodyColor;
+    ctx.fillRect(ex, e.y, e.w, e.h);
+    ctx.fillStyle = mainColor;
+    ctx.fillRect(ex, e.y, e.w, e.h * 0.6);
+
+    // Eyes
+    const eyeX = e.facingRight ? ex + e.w - 7 : ex + 4;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(eyeX, e.y + 6, 5, 5);
+    ctx.fillStyle = '#111';
+    ctx.fillRect(eyeX + (e.facingRight ? 1 : 0), e.y + 7, 3, 3);
+
+    // Aggro indicator
+    if (unlockedColors.has('red') || e.paintColor === 'red') {
+      ctx.fillStyle = '#e0303080';
+      ctx.beginPath();
+      ctx.arc(ex + e.w/2, e.y - 8, 5 + Math.sin(e.pulse)*2, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    // HP bar
+    if (!e.dead) {
+      const hpRatio = e.hp / e.maxHp;
+      ctx.fillStyle = '#111';
+      ctx.fillRect(ex, e.y - 5, e.w, 3);
+      ctx.fillStyle = hpRatio > 0.5 ? '#30e030' : '#e03030';
+      ctx.fillRect(ex, e.y - 5, e.w * hpRatio, 3);
+    }
+
+    ctx.restore();
+  }
+}
+
+function drawPlayer() {
+  // Trail
+  if (worldColorLevel > 0 && activeColor) {
+    const tc = COLORS[activeColor].hex;
+    for (let i = 0; i < player.trail.length; i++) {
+      const t = player.trail[i];
+      ctx.save();
+      ctx.globalAlpha = (t.t / 8) * 0.25;
+      ctx.fillStyle = tc;
+      ctx.fillRect(t.x - cameraX - 4, t.y - 4, 8, 8);
+      ctx.restore();
+    }
+  }
+
+  const px = player.x - cameraX;
+  const invFlicker = player.invincible > 0 && frameCount % 4 < 2;
+
+  ctx.save();
+  ctx.globalAlpha = invFlicker ? 0.4 : 1;
+
+  // Body
+  ctx.fillStyle = '#e0e0e0';
+  ctx.fillRect(px, player.y, player.w, player.h);
+
+  // Cloak / robe shape
+  ctx.fillStyle = '#c8c8c8';
+  ctx.fillRect(px - 2, player.y + player.h * 0.4, player.w + 4, player.h * 0.6);
+
+  // Head
+  ctx.fillStyle = '#d0c8b8';
+  ctx.fillRect(px + 4, player.y - 8, player.w - 8, 12);
+
+  // Eyes
+  const ew = player.facingRight ? px + player.w - 8 : px + 4;
+  ctx.fillStyle = worldColorLevel > 0 && activeColor ? COLORS[activeColor].hex : '#222';
+  ctx.fillRect(ew, player.y - 4, 4, 4);
+
+  // Paintbrush
+  if (player.facingRight) {
+    ctx.fillStyle = '#a08040';
+    ctx.fillRect(px + player.w, player.y + 6, 14, 3);
+    ctx.fillStyle = player.painting && activeColor ? COLORS[activeColor].hex : '#ccc';
+    ctx.fillRect(px + player.w + 14, player.y + 4, 4, 7);
+  } else {
+    ctx.fillStyle = '#a08040';
+    ctx.fillRect(px - 14, player.y + 6, 14, 3);
+    ctx.fillStyle = player.painting && activeColor ? COLORS[activeColor].hex : '#ccc';
+    ctx.fillRect(px - 18, player.y + 4, 4, 7);
+  }
+
+  // Attack flash
+  if (player.attacking) {
+    ctx.fillStyle = unlockedColors.has('red') ? '#e0303060' : '#ffffff30';
+    const adir = player.facingRight ? px + player.w : px - 30;
+    ctx.fillRect(adir, player.y - 4, 28, player.h + 4);
+  }
+
+  ctx.restore();
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    const wx = p.x - cameraX;
+    ctx.save();
+    ctx.globalAlpha = p.life / p.maxLife;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(wx - p.r/2, p.y - p.r/2, p.r, p.r);
+    ctx.restore();
+  }
+}
+
+// ---- HUD Update ----
+function updateHUD() {
+  document.getElementById('health-bar').style.width = (player.hp / player.maxHp * 100) + '%';
+  document.getElementById('paint-bar').style.width = (paintAmount / maxPaint * 100) + '%';
+  document.getElementById('score-num').textContent = score.toString().padStart(5, '0');
+}
+
+// ---- Notifications ----
+let colorNameTimeout = null;
+function showColorName(name) {
+  const el = document.getElementById('color-name');
+  el.textContent = name;
+  el.style.opacity = '1';
+  clearTimeout(colorNameTimeout);
+  colorNameTimeout = setTimeout(() => { el.style.opacity = '0'; }, 2500);
+}
+
+let msgTimeout = null;
+function showMessage(msg) {
+  const el = document.getElementById('message-box');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(msgTimeout);
+  msgTimeout = setTimeout(() => { el.style.opacity = '0'; }, 3500);
+}
+
+// ---- Game States ----
+function gameOver() {
+  gameRunning = false;
+  document.getElementById('game-over-screen').classList.add('visible');
+}
+
+function startGame() {
+  document.getElementById('screen-overlay').style.opacity = '0';
+  setTimeout(() => { document.getElementById('screen-overlay').style.display = 'none'; }, 800);
+  score = 0;
+  worldColorLevel = 0;
+  unlockedColors = new Set();
+  activeColor = null;
+  paintAmount = 100;
+  paintSplats = [];
+  particles = [];
+  document.getElementById('health-bar').style.background = '#ccc';
+  document.getElementById('paint-bar').style.background = '#aaa';
+  resetPlayer();
+  buildLevel();
+  updatePaletteUI();
+  gameRunning = true;
+  showMessage('The world has forgotten its colors. Find the Color Orbs to restore them.');
+}
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('restart-btn').addEventListener('click', () => {
+  document.getElementById('game-over-screen').classList.remove('visible');
+  startGame();
+});
+
+// ---- Main Loop ----
+function loop() {
+  requestAnimationFrame(loop);
+  frameCount++;
+
+  if (!gameRunning) {
+    // Title screen ambient
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return;
+  }
+
+  updatePlayer();
+  updateEnemies();
+  updateParticles();
+
+  // Draw
+  drawWorld();
+  drawPaintSplats();
+  drawTiles();
+  drawColorOrbs();
+  drawEnemies();
+  drawPlayer();
+  drawParticles();
+  updateHUD();
+}
+
+loop();
+</script>
+</body>
+</html>
